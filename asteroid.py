@@ -1,18 +1,29 @@
 import pygame
 from circleshape import CircleShape
-from constants import LINE_WIDTH, ASTEROID_MIN_RADIUS
+from constants import LINE_WIDTH, ASTEROID_MIN_RADIUS, ASTEROID_LUMPINESS, ASTEROID_MAX_SPIN
 from logger import log_event
 import random
 
 class Asteroid(CircleShape):
     def __init__(self, x: float, y: float, radius: float) -> None:
         super().__init__(x, y, radius)
+        self.rotation = random.uniform(0, 360)
+        self.spin = random.uniform(-ASTEROID_MAX_SPIN, ASTEROID_MAX_SPIN)
+        vertex_count = random.randint(9, 14)
+        self.outline = [
+            pygame.Vector2(0, radius * random.uniform(1 - ASTEROID_LUMPINESS, 1 + ASTEROID_LUMPINESS / 2)).rotate(
+                (i + random.uniform(-0.3, 0.3)) * 360 / vertex_count
+            )
+            for i in range(vertex_count)
+        ]
 
     def draw(self, screen: pygame.Surface) -> None:
-        pygame.draw.circle(screen, (255, 255, 255), self.position, self.radius, LINE_WIDTH)
+        points = [self.position + point.rotate(self.rotation) for point in self.outline]
+        pygame.draw.polygon(screen, (255, 255, 255), points, LINE_WIDTH)
 
     def update(self, dt: float) -> None:
         self.position += self.velocity * dt
+        self.rotation += self.spin * dt
         self.wrap_position()
 
     def split(self) -> None:

@@ -14,6 +14,9 @@ ASTEROID_MIN_RADIUS = 20
 ASTEROID_KINDS = 3
 ASTEROID_SPAWN_RATE_SECONDS = 0.8
 ASTEROID_MAX_RADIUS = ASTEROID_MIN_RADIUS * ASTEROID_KINDS
+# outline points sit between (1 - L) and (1 + L/2) times the radius; collisions still use the plain radius
+ASTEROID_LUMPINESS = 0.3
+ASTEROID_MAX_SPIN = 40
 # no new asteroids spawn while this many (including fragments) are alive
 ASTEROID_MAX_COUNT = 12
 

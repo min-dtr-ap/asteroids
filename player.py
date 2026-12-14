@@ -13,6 +13,22 @@ def ship_triangle(position: pygame.Vector2, rotation: float, radius: float) -> l
     return [a, b, c]
 
 
+def _closest_point_on_segment(point: pygame.Vector2, a: pygame.Vector2, b: pygame.Vector2) -> pygame.Vector2:
+    ab = b - a
+    t = max(0.0, min(1.0, (point - a).dot(ab) / ab.length_squared()))
+    return a + ab * t
+
+
+def _point_in_triangle(point: pygame.Vector2, triangle: list[pygame.Vector2]) -> bool:
+    a, b, c = triangle
+    d1 = (b - a).cross(point - a)
+    d2 = (c - b).cross(point - b)
+    d3 = (a - c).cross(point - c)
+    has_negative = d1 < 0 or d2 < 0 or d3 < 0
+    has_positive = d1 > 0 or d2 > 0 or d3 > 0
+    return not (has_negative and has_positive)
+
+
 class Player(CircleShape):
     def __init__(self, x: float, y: float) -> None:
         super().__init__(x, y, PLAYER_RADIUS)
@@ -35,6 +51,16 @@ class Player(CircleShape):
 
     def triangle(self) -> list[pygame.Vector2]:
         return ship_triangle(self.position, self.rotation, self.radius)
+
+    def collides_with(self, other: CircleShape) -> bool:
+        triangle = self.triangle()
+        if _point_in_triangle(other.position, triangle):
+            return True
+        for i in range(3):
+            closest = _closest_point_on_segment(other.position, triangle[i], triangle[(i + 1) % 3])
+            if other.position.distance_to(closest) <= other.radius:
+                return True
+        return False
 
     def draw(self, screen: pygame.Surface) -> None:
         if self.is_immune and int(self.immunity_timer / PLAYER_BLINK_INTERVAL_SECONDS) % 2 == 0:

@@ -71,7 +71,7 @@ def main():
                     asteroid.split()
                     shot.kill()
                     break
-            if player.alive() and not player.is_immune and asteroid.collides_with(player):
+            if player.alive() and not player.is_immune and player.collides_with(asteroid):
                 lives -= 1
                 log_event("player_hit", lives=lives)
                 explode_player(player.triangle(), player.position)
