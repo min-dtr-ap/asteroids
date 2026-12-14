@@ -33,7 +33,7 @@ def main():
     Shot.containers = (updatable, shots, drawable)
     Effect.containers = (updatable, drawable)
 
-    asteroidfield = AsteroidField()
+    asteroidfield = AsteroidField(asteroids)
     starfield = Starfield()
     hud = Hud()
     score = 0

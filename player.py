@@ -81,6 +81,7 @@ class Player(CircleShape):
             self.move(dt)
         if keys[pygame.K_s]:
             self.move(-dt)
+        self.wrap_position()
         if keys[pygame.K_SPACE] or pygame.mouse.get_pressed()[0]:
             self.shoot()
         if self.shoot_timer > 0:

@@ -1,4 +1,5 @@
 import pygame
+from constants import SCREEN_WIDTH, SCREEN_HEIGHT
 
 
 # Base class for game objects
@@ -23,6 +24,18 @@ class CircleShape(pygame.sprite.Sprite):
     def update(self, dt: float) -> None:
         # must override
         pass
+
+    def wrap_position(self) -> None:
+        # wrap only once fully off-screen, so objects slide out one side before appearing on the other
+        r = self.radius
+        if self.position.x < -r:
+            self.position.x += SCREEN_WIDTH + 2 * r
+        elif self.position.x > SCREEN_WIDTH + r:
+            self.position.x -= SCREEN_WIDTH + 2 * r
+        if self.position.y < -r:
+            self.position.y += SCREEN_HEIGHT + 2 * r
+        elif self.position.y > SCREEN_HEIGHT + r:
+            self.position.y -= SCREEN_HEIGHT + 2 * r
 
     def collides_with(self, other: "CircleShape") -> bool:
         return self.position.distance_to(other.position) <= self.radius + other.radius
