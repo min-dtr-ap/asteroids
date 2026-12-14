@@ -5,6 +5,7 @@ from player import Player
 from asteroid import Asteroid
 from asteroidfield import AsteroidField
 from shot import Shot
+from starfield import Starfield
 
 def main():
     pygame.init()
@@ -26,6 +27,7 @@ def main():
     Shot.containers = (updatable, shots, drawable)
 
     asteroidfield = AsteroidField()
+    starfield = Starfield()
 
     clock = pygame.time.Clock()
     dt = 0.0
@@ -41,7 +43,8 @@ def main():
                 running = False
         player.update(dt)
 
-        screen.fill((0, 0, 0))
+        starfield.update(dt)
+        starfield.draw(screen)
         updatable.update(dt)
         for sprite in drawable:
             sprite.draw(screen)
