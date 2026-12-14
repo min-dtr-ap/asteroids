@@ -20,6 +20,8 @@ class Player(CircleShape):
         self.rotation = 0.0
         self.shoot_timer = 0.0
         self.immunity_timer = 0.0
+        self.mouse_aim = False
+        self.last_mouse_pos = pygame.mouse.get_pos()
 
     @property
     def is_immune(self) -> bool:
@@ -55,18 +57,31 @@ class Player(CircleShape):
         shot.velocity = pygame.Vector2(0, PLAYER_SHOOT_SPEED).rotate(self.rotation)
 
 
+    def aim_at(self, target: pygame.Vector2) -> None:
+        direction = target - self.position
+        if direction.length_squared() > 0:
+            self.rotation = pygame.Vector2(0, 1).angle_to(direction)
+
     def update(self, dt: float) -> None:
         keys = pygame.key.get_pressed()
+        mouse_pos = pygame.mouse.get_pos()
+        if mouse_pos != self.last_mouse_pos:
+            self.mouse_aim = True
+            self.last_mouse_pos = mouse_pos
 
         if keys[pygame.K_a]:
+            self.mouse_aim = False
             self.rotate(-dt)
         if keys[pygame.K_d]:
+            self.mouse_aim = False
             self.rotate(dt)
+        if self.mouse_aim and pygame.mouse.get_focused():
+            self.aim_at(pygame.Vector2(mouse_pos))
         if keys[pygame.K_w]:
             self.move(dt)
         if keys[pygame.K_s]:
             self.move(-dt)
-        if keys[pygame.K_SPACE]:
+        if keys[pygame.K_SPACE] or pygame.mouse.get_pressed()[0]:
             self.shoot()
         if self.shoot_timer > 0:
             self.shoot_timer -= dt

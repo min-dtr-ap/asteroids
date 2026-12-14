@@ -17,6 +17,10 @@ def main():
 
     screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
     pygame.display.set_caption("Asteroids")
+    try:
+        pygame.mouse.set_cursor(pygame.SYSTEM_CURSOR_CROSSHAIR)
+    except pygame.error:
+        pass
 
     updatable = pygame.sprite.Group()
     drawable = pygame.sprite.Group()
