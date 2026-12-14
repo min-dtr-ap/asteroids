@@ -7,23 +7,21 @@ from asteroidfield import AsteroidField
 from shot import Shot
 from starfield import Starfield
 from hud import Hud
+from gameover import GameOverScreen
 from explosion import Effect, explode_asteroid, explode_player, explode_bomb, spark, ring
 from powerup import PowerUp, maybe_drop_powerup
 from bomb import Bomb
 
-def main():
-    pygame.init()
-    print(f"Starting Asteroids with pygame version: {pygame.version.ver}")
-    print(f"Screen width: {SCREEN_WIDTH}")
-    print(f"Screen height: {SCREEN_HEIGHT}")
 
-    screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
-    pygame.display.set_caption("Asteroids")
-    try:
-        pygame.mouse.set_cursor(pygame.SYSTEM_CURSOR_CROSSHAIR)
-    except pygame.error:
-        pass
-
+def play_round(
+    screen: pygame.Surface,
+    clock: pygame.time.Clock,
+    starfield: Starfield,
+    hud: Hud,
+    game_over_screen: GameOverScreen,
+    best: int,
+) -> tuple[int, bool]:
+    """Plays until the player quits or picks an option on the game over screen. Returns (score, play_again)."""
     updatable = pygame.sprite.Group()
     drawable = pygame.sprite.Group()
     asteroids = pygame.sprite.Group()
@@ -40,16 +38,12 @@ def main():
     Bomb.containers = (updatable, bombs, drawable)
 
     asteroidfield = AsteroidField(asteroids)
-    starfield = Starfield()
-    hud = Hud()
     score = 0
     lives = PLAYER_LIVES
 
-    clock = pygame.time.Clock()
     dt = 0.0
     player = Player(SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2)
-    running = True
-    game_over_timer = None
+    time_since_death = None
 
     def destroy_asteroid(asteroid: Asteroid, split: bool = True) -> None:
         nonlocal score
@@ -61,22 +55,26 @@ def main():
         else:
             asteroid.kill()
 
-    while running:
+    while True:
         log_state()
+        if time_since_death is not None:
+            time_since_death += dt
+        showing_game_over = time_since_death is not None and time_since_death >= GAME_OVER_DELAY_SECONDS
+
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
-                running = False
+                return score, False
+            if showing_game_over and event.type == pygame.KEYDOWN:
+                if event.key in (pygame.K_r, pygame.K_RETURN, pygame.K_KP_ENTER):
+                    return score, True
+                if event.key == pygame.K_ESCAPE:
+                    return score, False
             elif player.alive() and (
                 (event.type == pygame.MOUSEBUTTONDOWN and event.button == 3)
                 or (event.type == pygame.KEYDOWN and event.key == pygame.K_e)
             ):
                 if player.drop_bomb():
                     log_event("bomb_dropped")
-
-        if game_over_timer is not None:
-            game_over_timer -= dt
-            if game_over_timer <= 0:
-                running = False
 
         starfield.update(dt)
         starfield.draw(screen)
@@ -118,7 +116,7 @@ def main():
                 if lives <= 0:
                     print(f"Game Over! Final score: {score}")
                     player.kill()
-                    game_over_timer = GAME_OVER_DELAY_SECONDS
+                    time_since_death = 0.0
                 else:
                     player.respawn()
 
@@ -131,8 +129,36 @@ def main():
                 powerup.kill()
 
         hud.draw(screen, score, lives, player.levels)
+        if showing_game_over:
+            game_over_screen.draw(screen, score, max(score, best), best > 0 and score > best, time_since_death - GAME_OVER_DELAY_SECONDS)
         pygame.display.flip()
         dt = clock.tick(60) / 1000.0
+
+
+def main():
+    pygame.init()
+    print(f"Starting Asteroids with pygame version: {pygame.version.ver}")
+    print(f"Screen width: {SCREEN_WIDTH}")
+    print(f"Screen height: {SCREEN_HEIGHT}")
+
+    screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
+    pygame.display.set_caption("Asteroids")
+    try:
+        pygame.mouse.set_cursor(pygame.SYSTEM_CURSOR_CROSSHAIR)
+    except pygame.error:
+        pass
+
+    clock = pygame.time.Clock()
+    starfield = Starfield()
+    hud = Hud()
+    game_over_screen = GameOverScreen()
+    best = 0
+
+    while True:
+        score, play_again = play_round(screen, clock, starfield, hud, game_over_screen, best)
+        best = max(best, score)
+        if not play_again:
+            break
 
     pygame.quit()
 

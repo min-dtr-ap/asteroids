@@ -5,6 +5,10 @@ LINE_WIDTH = 2
 PLAYER_RADIUS = 20
 PLAYER_TURN_SPEED = 300
 PLAYER_SPEED = 200
+PLAYER_ACCELERATION = 400
+PLAYER_REVERSE_THRUST_FACTOR = 0.5
+# velocity multiplier per second while drifting
+PLAYER_DRAG = 0.5
 PLAYER_SHOOT_SPEED = 500
 PLAYER_SHOOT_COOLDOWN_SECONDS = 0.3
 SHOOT_RADIUS = 5
@@ -27,7 +31,9 @@ PLAYER_BLINK_INTERVAL_SECONDS = 0.1
 # points awarded per asteroid radius; smaller asteroids are worth more
 ASTEROID_SCORES = {60: 20, 40: 50, 20: 100}
 
+# time for the final explosion to play before the game over screen appears
 GAME_OVER_DELAY_SECONDS = 2.0
+GAME_OVER_FADE_SECONDS = 0.6
 
 # hits needed per asteroid radius
 ASTEROID_HEALTH = {60: 3, 40: 2, 20: 1}

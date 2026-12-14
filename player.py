@@ -98,10 +98,15 @@ class Player(CircleShape):
     def rotate(self, dt: float) -> None:
         self.rotation += PLAYER_TURN_SPEED * dt
 
-    def move(self, dt: float) -> None:
+    def move(self, thrust: float, dt: float) -> None:
+        bonus = 1 + PLAYER_SPEED_BONUS_PER_LEVEL * self.levels["speed"]
         forward = pygame.Vector2(0, 1).rotate(self.rotation)
-        speed = PLAYER_SPEED * (1 + PLAYER_SPEED_BONUS_PER_LEVEL * self.levels["speed"])
-        self.position += forward * speed * dt
+        self.velocity += forward * thrust * PLAYER_ACCELERATION * bonus * dt
+        self.velocity *= PLAYER_DRAG ** dt
+        max_speed = PLAYER_SPEED * bonus
+        if self.velocity.length() > max_speed:
+            self.velocity.scale_to_length(max_speed)
+        self.position += self.velocity * dt
 
     def shoot(self) -> None:
         if self.shoot_timer > 0:
@@ -136,10 +141,12 @@ class Player(CircleShape):
             self.rotate(dt)
         if self.mouse_aim and pygame.mouse.get_focused():
             self.aim_at(pygame.Vector2(mouse_pos))
+        thrust = 0.0
         if keys[pygame.K_w]:
-            self.move(dt)
+            thrust += 1
         if keys[pygame.K_s]:
-            self.move(-dt)
+            thrust -= PLAYER_REVERSE_THRUST_FACTOR
+        self.move(thrust, dt)
         self.wrap_position()
         if keys[pygame.K_SPACE] or pygame.mouse.get_pressed()[0]:
             self.shoot()
