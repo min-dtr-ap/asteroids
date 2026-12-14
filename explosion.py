@@ -87,10 +87,10 @@ def _burst(position: pygame.Vector2, base_velocity: pygame.Vector2, count: int, 
         )
 
 
-def explode_asteroid(position: pygame.Vector2, velocity: pygame.Vector2, radius: float) -> None:
+def explode_asteroid(position: pygame.Vector2, velocity: pygame.Vector2, radius: float, colors: tuple[tuple[int, int, int], ...] = EXPLOSION_ASTEROID_COLORS) -> None:
     count = int(radius * EXPLOSION_PARTICLES_PER_RADIUS)
-    _burst(position, velocity * 0.5, count, 120 + radius * 3, EXPLOSION_ASTEROID_COLORS)
-    Shockwave(position.x, position.y, radius * 1.6, (200, 200, 220))
+    _burst(position, velocity * 0.5, count, 120 + radius * 3, colors)
+    Shockwave(position.x, position.y, radius * 1.6, colors[1])
 
 
 def spark(position: pygame.Vector2, velocity: pygame.Vector2) -> None:

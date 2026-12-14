@@ -1,5 +1,26 @@
+import random
+
 import pygame
 from constants import SCREEN_WIDTH, SCREEN_HEIGHT
+
+
+def bounce(a: "CircleShape", b: "CircleShape", mass_a: float, mass_b: float, restitution: float) -> None:
+    """Pushes two overlapping circles apart and exchanges momentum along the line between their centers."""
+    offset = b.position - a.position
+    distance = offset.length()
+    normal = offset / distance if distance > 0 else pygame.Vector2(1, 0).rotate(random.uniform(0, 360))
+    total_mass = mass_a + mass_b
+
+    overlap = a.radius + b.radius - distance
+    if overlap > 0:
+        a.position -= normal * overlap * (mass_b / total_mass)
+        b.position += normal * overlap * (mass_a / total_mass)
+
+    approach_speed = (b.velocity - a.velocity).dot(normal)
+    if approach_speed < 0:
+        impulse = -(1 + restitution) * approach_speed / (1 / mass_a + 1 / mass_b)
+        a.velocity -= normal * (impulse / mass_a)
+        b.velocity += normal * (impulse / mass_b)
 
 
 # Base class for game objects

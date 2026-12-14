@@ -114,8 +114,11 @@ class Player(CircleShape):
 
         self.shoot_timer = PLAYER_SHOOT_COOLDOWN_SECONDS * PLAYER_FIRE_RATE_COOLDOWN_FACTOR ** self.levels["fire_rate"]
         bullets = 1 + 2 * self.levels["multishot"]
+        spread = PLAYER_MULTISHOT_SPREAD_DEGREES
+        if bullets > 1:
+            spread = min(spread, PLAYER_MULTISHOT_MAX_ARC_DEGREES / (bullets - 1))
         for i in range(bullets):
-            offset = (i - (bullets - 1) / 2) * PLAYER_MULTISHOT_SPREAD_DEGREES
+            offset = (i - (bullets - 1) / 2) * spread
             shot = Shot(self.position.x, self.position.y)
             shot.velocity = pygame.Vector2(0, PLAYER_SHOOT_SPEED).rotate(self.rotation + offset)
             shot.damage = 1 + self.levels["damage"]

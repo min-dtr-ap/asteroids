@@ -1,13 +1,16 @@
 import pygame
 from logger import log_state, log_event
-from constants import SCREEN_WIDTH, SCREEN_HEIGHT, PLAYER_LIVES, ASTEROID_SCORES, GAME_OVER_DELAY_SECONDS, BOMB_BLAST_RADIUS, POWERUPS, POWERUP_MAXED_BONUS_SCORE, PLAYER_SHIELD_COLOR
+from constants import SCREEN_WIDTH, SCREEN_HEIGHT, PLAYER_LIVES, GAME_OVER_DELAY_SECONDS, BOMB_BLAST_RADIUS, POWERUPS, POWERUP_MAXED_BONUS_SCORE, PLAYER_SHIELD_COLOR, PLAYER_COLLISION_DAMAGE
 from player import Player
-from asteroid import Asteroid
+from asteroid import Asteroid, bounce_asteroids
+from circleshape import bounce
 from asteroidfield import AsteroidField
 from shot import Shot
 from starfield import Starfield
 from hud import Hud
 from gameover import GameOverScreen
+from pausemenu import PauseMenu
+from difficulty import Difficulty
 from explosion import Effect, explode_asteroid, explode_player, explode_bomb, spark, ring
 from powerup import PowerUp, maybe_drop_powerup
 from bomb import Bomb
@@ -19,6 +22,7 @@ def play_round(
     starfield: Starfield,
     hud: Hud,
     game_over_screen: GameOverScreen,
+    pause_menu: PauseMenu,
     best: int,
 ) -> tuple[int, bool]:
     """Plays until the player quits or picks an option on the game over screen. Returns (score, play_again)."""
@@ -37,51 +41,30 @@ def play_round(
     PowerUp.containers = (updatable, powerups, drawable)
     Bomb.containers = (updatable, bombs, drawable)
 
-    asteroidfield = AsteroidField(asteroids)
+    difficulty = Difficulty()
+    asteroidfield = AsteroidField(asteroids, difficulty)
+    hud.clear_banner()
     score = 0
     lives = PLAYER_LIVES
 
     dt = 0.0
     player = Player(SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2)
     time_since_death = None
+    paused = False
 
     def destroy_asteroid(asteroid: Asteroid, split: bool = True) -> None:
         nonlocal score
-        score += ASTEROID_SCORES.get(asteroid.radius, 0)
-        explode_asteroid(asteroid.position, asteroid.velocity, asteroid.radius)
+        score += asteroid.score
+        explode_asteroid(asteroid.position, asteroid.velocity, asteroid.radius, asteroid.props["particles"])
         maybe_drop_powerup(asteroid.position)
         if split:
             asteroid.split()
         else:
             asteroid.kill()
 
-    while True:
-        log_state()
-        if time_since_death is not None:
-            time_since_death += dt
-        showing_game_over = time_since_death is not None and time_since_death >= GAME_OVER_DELAY_SECONDS
-
-        for event in pygame.event.get():
-            if event.type == pygame.QUIT:
-                return score, False
-            if showing_game_over and event.type == pygame.KEYDOWN:
-                if event.key in (pygame.K_r, pygame.K_RETURN, pygame.K_KP_ENTER):
-                    return score, True
-                if event.key == pygame.K_ESCAPE:
-                    return score, False
-            elif player.alive() and (
-                (event.type == pygame.MOUSEBUTTONDOWN and event.button == 3)
-                or (event.type == pygame.KEYDOWN and event.key == pygame.K_e)
-            ):
-                if player.drop_bomb():
-                    log_event("bomb_dropped")
-
-        starfield.update(dt)
-        starfield.draw(screen)
-        updatable.update(dt)
-        for sprite in drawable:
-            sprite.draw(screen)
-
+    def resolve_collisions() -> None:
+        nonlocal score, lives, time_since_death
+        bounce_asteroids(asteroids)
         for bomb in bombs:
             if bomb.ready:
                 log_event("bomb_detonated")
@@ -94,21 +77,31 @@ def play_round(
         for asteroid in asteroids:
             for shot in shots:
                 if asteroid.collides_with(shot):
-                    shot.kill()
+                    health = asteroid.health
                     if asteroid.damage(shot.damage):
                         log_event("asteroid_shot")
                         destroy_asteroid(asteroid)
                     else:
                         spark(shot.position, asteroid.velocity)
+                    # leftover damage lets the shot pierce on to the next asteroid
+                    shot.damage -= health
+                    if shot.damage <= 0:
+                        shot.kill()
                     break
             if not asteroid.alive():
                 continue
             if player.alive() and not player.is_immune and player.collides_with(asteroid):
+                if asteroid.damage(PLAYER_COLLISION_DAMAGE):
+                    log_event("asteroid_rammed")
+                    destroy_asteroid(asteroid)
+                else:
+                    spark(player.position, asteroid.velocity)
                 if player.has_shield:
                     player.absorb_hit()
                     log_event("shield_hit", shields=player.levels["shield"])
                     ring(player.position, 60, PLAYER_SHIELD_COLOR)
-                    destroy_asteroid(asteroid)
+                    if asteroid.alive():
+                        bounce(player, asteroid, player.radius ** 2, asteroid.mass, 1.0)
                     continue
                 lives -= 1
                 log_event("player_hit", lives=lives)
@@ -128,9 +121,57 @@ def play_round(
                 ring(powerup.position, 40, POWERUPS[powerup.kind][2])
                 powerup.kill()
 
-        hud.draw(screen, score, lives, player.levels)
+    while True:
+        log_state()
+        if time_since_death is not None and not paused:
+            time_since_death += dt
+        showing_game_over = time_since_death is not None and time_since_death >= GAME_OVER_DELAY_SECONDS
+
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                return score, False
+            if paused:
+                action = pause_menu.handle_event(event)
+                if action == "resume":
+                    paused = False
+                elif action == "restart":
+                    return score, True
+                elif action == "quit":
+                    return score, False
+            elif showing_game_over:
+                if event.type == pygame.KEYDOWN:
+                    if event.key in (pygame.K_r, pygame.K_RETURN, pygame.K_KP_ENTER):
+                        return score, True
+                    if event.key == pygame.K_ESCAPE:
+                        return score, False
+            elif (event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE) or event.type == pygame.WINDOWFOCUSLOST:
+                paused = True
+                pause_menu.open()
+            elif player.alive() and (
+                (event.type == pygame.MOUSEBUTTONDOWN and event.button == 3)
+                or (event.type == pygame.KEYDOWN and event.key == pygame.K_e)
+            ):
+                if player.drop_bomb():
+                    log_event("bomb_dropped")
+
+        if not paused:
+            starfield.update(dt)
+            hud.update(dt)
+            if player.alive() and difficulty.update(dt, score):
+                log_event("level_up", level=difficulty.level)
+                hud.show_banner(f"LEVEL {difficulty.level}", difficulty.describe_level())
+            updatable.update(dt)
+        starfield.draw(screen)
+        for sprite in drawable:
+            sprite.draw(screen)
+        if not paused:
+            resolve_collisions()
+
+        hud.draw(screen, score, lives, player.levels, difficulty.level)
         if showing_game_over:
             game_over_screen.draw(screen, score, max(score, best), best > 0 and score > best, time_since_death - GAME_OVER_DELAY_SECONDS)
+        if paused:
+            pause_menu.draw(screen)
         pygame.display.flip()
         dt = clock.tick(60) / 1000.0
 
@@ -152,10 +193,11 @@ def main():
     starfield = Starfield()
     hud = Hud()
     game_over_screen = GameOverScreen()
+    pause_menu = PauseMenu()
     best = 0
 
     while True:
-        score, play_again = play_round(screen, clock, starfield, hud, game_over_screen, best)
+        score, play_again = play_round(screen, clock, starfield, hud, game_over_screen, pause_menu, best)
         best = max(best, score)
         if not play_again:
             break
