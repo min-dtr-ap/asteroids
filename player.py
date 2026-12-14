@@ -1,7 +1,8 @@
 import pygame
 from circleshape import CircleShape
 from shot import Shot
-from constants import PLAYER_RADIUS, LINE_WIDTH, PLAYER_TURN_SPEED, PLAYER_SPEED, PLAYER_SHOOT_SPEED, PLAYER_SHOOT_COOLDOWN_SECONDS, PLAYER_RESPAWN_IMMUNITY_SECONDS, PLAYER_BLINK_INTERVAL_SECONDS
+from bomb import Bomb
+from constants import *
 
 
 def ship_triangle(position: pygame.Vector2, rotation: float, radius: float) -> list[pygame.Vector2]:
@@ -38,16 +39,41 @@ class Player(CircleShape):
         self.immunity_timer = 0.0
         self.mouse_aim = False
         self.last_mouse_pos = pygame.mouse.get_pos()
+        self.levels = {kind: 0 for kind in POWERUPS}
+        self.levels["bomb"] = PLAYER_START_BOMBS
 
     @property
     def is_immune(self) -> bool:
         return self.immunity_timer > 0
+
+    @property
+    def has_shield(self) -> bool:
+        return self.levels["shield"] > 0
+
+    def apply_powerup(self, kind: str) -> bool:
+        if self.levels[kind] >= POWERUPS[kind][3]:
+            return False
+        self.levels[kind] += 1
+        return True
+
+    def absorb_hit(self) -> None:
+        self.levels["shield"] -= 1
+        self.immunity_timer = PLAYER_SHIELD_HIT_IMMUNITY_SECONDS
+
+    def drop_bomb(self) -> bool:
+        if self.levels["bomb"] <= 0:
+            return False
+        self.levels["bomb"] -= 1
+        Bomb(self.position.x, self.position.y)
+        return True
 
     def respawn(self) -> None:
         self.position = self.spawn_point.copy()
         self.velocity = pygame.Vector2(0, 0)
         self.rotation = 0.0
         self.immunity_timer = PLAYER_RESPAWN_IMMUNITY_SECONDS
+        for kind in POWERUPS_LOST_ON_DEATH:
+            self.levels[kind] = 0
 
     def triangle(self) -> list[pygame.Vector2]:
         return ship_triangle(self.position, self.rotation, self.radius)
@@ -66,21 +92,28 @@ class Player(CircleShape):
         if self.is_immune and int(self.immunity_timer / PLAYER_BLINK_INTERVAL_SECONDS) % 2 == 0:
             return
         pygame.draw.polygon(screen, (255, 255, 255), self.triangle(), LINE_WIDTH)
+        for i in range(self.levels["shield"]):
+            pygame.draw.circle(screen, PLAYER_SHIELD_COLOR, self.position, self.radius + 8 + i * 5, 1)
 
     def rotate(self, dt: float) -> None:
         self.rotation += PLAYER_TURN_SPEED * dt
 
     def move(self, dt: float) -> None:
         forward = pygame.Vector2(0, 1).rotate(self.rotation)
-        self.position += forward * PLAYER_SPEED * dt
+        speed = PLAYER_SPEED * (1 + PLAYER_SPEED_BONUS_PER_LEVEL * self.levels["speed"])
+        self.position += forward * speed * dt
 
     def shoot(self) -> None:
         if self.shoot_timer > 0:
             return
 
-        self.shoot_timer = PLAYER_SHOOT_COOLDOWN_SECONDS
-        shot = Shot(self.position.x, self.position.y)
-        shot.velocity = pygame.Vector2(0, PLAYER_SHOOT_SPEED).rotate(self.rotation)
+        self.shoot_timer = PLAYER_SHOOT_COOLDOWN_SECONDS * PLAYER_FIRE_RATE_COOLDOWN_FACTOR ** self.levels["fire_rate"]
+        bullets = 1 + 2 * self.levels["multishot"]
+        for i in range(bullets):
+            offset = (i - (bullets - 1) / 2) * PLAYER_MULTISHOT_SPREAD_DEGREES
+            shot = Shot(self.position.x, self.position.y)
+            shot.velocity = pygame.Vector2(0, PLAYER_SHOOT_SPEED).rotate(self.rotation + offset)
+            shot.damage = 1 + self.levels["damage"]
 
 
     def aim_at(self, target: pygame.Vector2) -> None:
