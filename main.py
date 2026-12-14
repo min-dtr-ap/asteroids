@@ -1,11 +1,12 @@
 import pygame
 from logger import log_state, log_event
-from constants import SCREEN_WIDTH, SCREEN_HEIGHT
+from constants import SCREEN_WIDTH, SCREEN_HEIGHT, PLAYER_LIVES, ASTEROID_SCORES
 from player import Player
 from asteroid import Asteroid
 from asteroidfield import AsteroidField
 from shot import Shot
 from starfield import Starfield
+from hud import Hud
 
 def main():
     pygame.init()
@@ -28,6 +29,9 @@ def main():
 
     asteroidfield = AsteroidField()
     starfield = Starfield()
+    hud = Hud()
+    score = 0
+    lives = PLAYER_LIVES
 
     clock = pygame.time.Clock()
     dt = 0.0
@@ -41,7 +45,6 @@ def main():
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
-        player.update(dt)
 
         starfield.update(dt)
         starfield.draw(screen)
@@ -53,13 +56,20 @@ def main():
             for shot in shots:
                 if asteroid.collides_with(shot):
                     log_event("asteroid_shot")
+                    score += ASTEROID_SCORES.get(asteroid.radius, 0)
                     asteroid.split()
                     shot.kill()
                     break
-            if asteroid.collides_with(player):
-                log_event("player_hit")
-                print("Game Over")
-                running = False
+            if not player.is_immune and asteroid.collides_with(player):
+                lives -= 1
+                log_event("player_hit", lives=lives)
+                if lives <= 0:
+                    print(f"Game Over! Final score: {score}")
+                    running = False
+                else:
+                    player.respawn()
+
+        hud.draw(screen, score, lives)
         pygame.display.flip()
         dt = clock.tick(60) / 1000.0
 

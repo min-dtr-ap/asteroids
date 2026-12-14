@@ -1,23 +1,42 @@
 import pygame
 from circleshape import CircleShape
 from shot import Shot
-from constants import PLAYER_RADIUS, LINE_WIDTH, PLAYER_TURN_SPEED, PLAYER_SPEED, PLAYER_SHOOT_SPEED, PLAYER_SHOOT_COOLDOWN_SECONDS
+from constants import PLAYER_RADIUS, LINE_WIDTH, PLAYER_TURN_SPEED, PLAYER_SPEED, PLAYER_SHOOT_SPEED, PLAYER_SHOOT_COOLDOWN_SECONDS, PLAYER_RESPAWN_IMMUNITY_SECONDS, PLAYER_BLINK_INTERVAL_SECONDS
+
+
+def ship_triangle(position: pygame.Vector2, rotation: float, radius: float) -> list[pygame.Vector2]:
+    forward = pygame.Vector2(0, 1).rotate(rotation)
+    right = pygame.Vector2(0, 1).rotate(rotation + 90) * radius / 1.5
+    a = position + forward * radius
+    b = position - forward * radius - right
+    c = position - forward * radius + right
+    return [a, b, c]
+
 
 class Player(CircleShape):
     def __init__(self, x: float, y: float) -> None:
         super().__init__(x, y, PLAYER_RADIUS)
+        self.spawn_point = pygame.Vector2(x, y)
         self.rotation = 0.0
         self.shoot_timer = 0.0
+        self.immunity_timer = 0.0
+
+    @property
+    def is_immune(self) -> bool:
+        return self.immunity_timer > 0
+
+    def respawn(self) -> None:
+        self.position = self.spawn_point.copy()
+        self.velocity = pygame.Vector2(0, 0)
+        self.rotation = 0.0
+        self.immunity_timer = PLAYER_RESPAWN_IMMUNITY_SECONDS
 
     def triangle(self) -> list[pygame.Vector2]:
-        forward = pygame.Vector2(0, 1).rotate(self.rotation)
-        right = pygame.Vector2(0, 1).rotate(self.rotation + 90) * self.radius / 1.5
-        a = self.position + forward * self.radius
-        b = self.position - forward * self.radius - right
-        c = self.position - forward * self.radius + right
-        return [a, b, c]
+        return ship_triangle(self.position, self.rotation, self.radius)
 
     def draw(self, screen: pygame.Surface) -> None:
+        if self.is_immune and int(self.immunity_timer / PLAYER_BLINK_INTERVAL_SECONDS) % 2 == 0:
+            return
         pygame.draw.polygon(screen, (255, 255, 255), self.triangle(), LINE_WIDTH)
 
     def rotate(self, dt: float) -> None:
@@ -51,3 +70,5 @@ class Player(CircleShape):
             self.shoot()
         if self.shoot_timer > 0:
             self.shoot_timer -= dt
+        if self.immunity_timer > 0:
+            self.immunity_timer -= dt
